@@ -270,21 +270,74 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
     if (!fabricRef.current) return;
     const canvas = fabricRef.current;
 
+    const oldWidth = canvas.getWidth();
+    const oldHeight = canvas.getHeight();
+
     canvas.setWidth(width);
     canvas.setHeight(height);
 
     // Recenter image if loaded
     if (imageObjRef.current) {
       const img = imageObjRef.current;
-      const scale = Math.min(width / img.width!, height / img.height!);
+      const oldFitScale = img.scaleX || 1;
+      const newFitScale = Math.min(width / img.width!, height / img.height!);
+
+      // Keep whatever image-native point was at screen-center still at
+      // screen-center after the resize, instead of snapping back to a raw
+      // pixel pan/zoom computed for the old canvas size. Mirrors the
+      // rotate/un-rotate convention used for marker placement below.
+      const vpt = canvas.viewportTransform!;
+      const zoom = vpt[0];
+      let newPanX = vpt[4];
+      let newPanY = vpt[5];
+
+      if (oldWidth > 0 && oldHeight > 0) {
+        const worldX = (oldWidth / 2 - vpt[4]) / zoom;
+        const worldY = (oldHeight / 2 - vpt[5]) / zoom;
+
+        const rx = worldX - oldWidth / 2;
+        const ry = worldY - oldHeight / 2;
+
+        const unRad = -safeRotation * (Math.PI / 180);
+        const px = (rx * Math.cos(unRad) - ry * Math.sin(unRad)) / oldFitScale;
+        const py = (rx * Math.sin(unRad) + ry * Math.cos(unRad)) / oldFitScale;
+
+        const rad = safeRotation * (Math.PI / 180);
+        const sx = px * newFitScale;
+        const sy = py * newFitScale;
+        const newRx = sx * Math.cos(rad) - sy * Math.sin(rad);
+        const newRy = sx * Math.sin(rad) + sy * Math.cos(rad);
+
+        const newWorldX = width / 2 + newRx;
+        const newWorldY = height / 2 + newRy;
+        newPanX = width / 2 - zoom * newWorldX;
+        newPanY = height / 2 - zoom * newWorldY;
+      }
+
       img.set({
         left: width / 2,
         top: height / 2,
-        scaleX: scale,
-        scaleY: scale,
+        scaleX: newFitScale,
+        scaleY: newFitScale,
       });
+
+      const newVpt = [...vpt];
+      newVpt[4] = newPanX;
+      newVpt[5] = newPanY;
+      canvas.setViewportTransform(newVpt);
+
       canvas.requestRenderAll();
       setResizeKey(k => k + 1); // Trigger marker re-render after image repositioned
+
+      // Write directly to this image's own state, bypassing syncPanZoom: this is
+      // a canvas-local size adaptation, not a user pan/zoom action, and both
+      // panels resize independently so routing it through the sync-aware
+      // updatePanZoom would let them stomp on each other's pan values.
+      useAppStore.setState((s) => {
+        const target = imageIndex === 1 ? s.image1 : s.image2;
+        const updated = { ...target, panX: newPanX, panY: newPanY };
+        return imageIndex === 1 ? { image1: updated } : { image2: updated };
+      });
     }
   }, [width, height]);
 

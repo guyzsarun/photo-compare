@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { Controls } from './components/Controls';
 import { ImageUploader } from './components/ImageUploader';
@@ -7,28 +7,34 @@ import { MarkerPanel } from './components/MarkerPanel';
 import { useAppStore } from './store';
 
 function App() {
-  const { image1, image2, setImage1File, setImage2File, toggleAddingMarker } = useAppStore();
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const { image1, image2, setImage1File, setImage2File, toggleAddingMarker, focusedImage } = useAppStore();
+  const [windowSize, setWindowSize] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [markerPanelCollapsed, setMarkerPanelCollapsed] = useState(false);
 
-  // Update canvas dimensions based on window resize and panel state
+  // Track raw window size; layout-driven dimensions are derived below via
+  // useMemo so they update in the same render as focusedImage/panel changes
+  // instead of lagging a render behind through a setState-in-effect round
+  // trip (that lag caused a hidden panel to briefly remount at a stale
+  // width when un-focusing, corrupting its restored pan position).
   useEffect(() => {
-    const updateDimensions = () => {
-      // Panel is 320px (w-80) when expanded, 32px (w-8) when collapsed, side padding is 16*2
-      const panelWidth = markerPanelCollapsed ? 32 : 320;
-      const availableWidth = window.innerWidth - panelWidth - 32;
-      const width = Math.max(300, (availableWidth / 2) - 16);
+    const handleResize = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
-      // Header is ~73px tall, top/bottom padding is 16*2
-      const height = Math.max(400, window.innerHeight - 73 - 32);
+  const dimensions = useMemo(() => {
+    // Panel is 320px (w-80) when expanded, 32px (w-8) when collapsed, side padding is 16*2
+    const panelWidth = markerPanelCollapsed ? 32 : 320;
+    const availableWidth = windowSize.width - panelWidth - 32;
+    const width = focusedImage
+      ? Math.max(300, availableWidth)
+      : Math.max(300, (availableWidth / 2) - 16);
 
-      setDimensions({ width, height });
-    };
+    // Header is ~73px tall, top/bottom padding is 16*2
+    const height = Math.max(400, windowSize.height - 73 - 32);
 
-    updateDimensions();
-    window.addEventListener('resize', updateDimensions);
-    return () => window.removeEventListener('resize', updateDimensions);
-  }, [markerPanelCollapsed]);
+    return { width, height };
+  }, [windowSize, markerPanelCollapsed, focusedImage]);
 
   // Add spacebar toggle for adding marker
   useEffect(() => {
@@ -56,6 +62,7 @@ function App() {
         <div className="flex-1 flex gap-4 p-4 overflow-hidden bg-base">
 
           {/* Image 1 Container */}
+          {focusedImage !== 2 && (
           <div className="flex-1 flex flex-col h-full bg-elevated rounded-xl border border-line overflow-hidden transition-colors duration-300 hover:border-[#3a3a3a]">
             <div className="p-3 border-b border-line bg-elevated flex justify-between items-center">
               <div className="flex items-center gap-3">
@@ -138,8 +145,10 @@ function App() {
               )}
             </div>
           </div>
+          )}
 
           {/* Image 2 Container */}
+          {focusedImage !== 1 && (
           <div className="flex-1 flex flex-col h-full bg-elevated rounded-xl border border-line overflow-hidden transition-colors duration-300 hover:border-[#3a3a3a]">
             <div className="p-3 border-b border-line bg-elevated flex justify-between items-center">
               <div className="flex items-center gap-3">
@@ -222,6 +231,7 @@ function App() {
               )}
             </div>
           </div>
+          )}
 
         </div>
 

@@ -16,6 +16,7 @@ export const Controls: React.FC = () => {
   const {
     isAddingMarker, toggleAddingMarker,
     syncPanZoom, toggleSyncPanZoom,
+    focusedImage, toggleFocusImage,
     resetPanZoom, clearImages, clearMarkers,
     image1, image2, projectFileHandle, setProjectFileHandle,
     markerSize1, markerSize2,
@@ -400,6 +401,29 @@ export const Controls: React.FC = () => {
         >
           <MapPin size={18} className={isAddingMarker ? 'animate-pulse' : ''} />
           {isAddingMarker ? 'Placing markers' : 'Add marker'}
+        </button>
+
+        <div className="w-px h-8 bg-line mx-1"></div>
+
+        <button
+          onClick={() => toggleFocusImage(1)}
+          className={clsx(
+            'w-8 h-8 flex items-center justify-center rounded-full text-xs font-bold transition-colors active:scale-95',
+            focusedImage === 1 ? 'bg-accent/20 text-accent' : 'bg-raised text-muted hover:text-content hover:bg-[#3a3a3a]'
+          )}
+          title="Focus on Reference image only"
+        >
+          A
+        </button>
+        <button
+          onClick={() => toggleFocusImage(2)}
+          className={clsx(
+            'w-8 h-8 flex items-center justify-center rounded-full text-xs font-bold transition-colors active:scale-95',
+            focusedImage === 2 ? 'bg-accent/20 text-accent' : 'bg-raised text-muted hover:text-content hover:bg-[#3a3a3a]'
+          )}
+          title="Focus on Comparison image only"
+        >
+          B
         </button>
 
         <div className="w-px h-8 bg-line mx-1"></div>
