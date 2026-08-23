@@ -381,6 +381,20 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
       canvas.sendToBack(img);
       imageObjRef.current = img;
 
+      // Apply the saved viewport immediately after the image is recreated.
+      // This is intentionally done here as well as in the store-sync effect:
+      // loading a project can replace an image while the Fabric canvas itself
+      // remains mounted, so relying only on the initial canvas transform can
+      // leave the image centered and lose its saved position.
+      const currentState = useAppStore.getState();
+      const loadedState = imageIndex === 1 ? currentState.image1 : currentState.image2;
+      const viewportTransform = [...canvas.viewportTransform!];
+      viewportTransform[0] = loadedState.zoom;
+      viewportTransform[3] = loadedState.zoom;
+      viewportTransform[4] = loadedState.panX;
+      viewportTransform[5] = loadedState.panY;
+      canvas.setViewportTransform(viewportTransform);
+
       canvas.requestRenderAll();
       setImageLoadedKey(k => k + 1); // Trigger marker rendering
     };

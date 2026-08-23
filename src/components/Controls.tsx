@@ -17,6 +17,7 @@ export const Controls: React.FC = () => {
     isAddingMarker, toggleAddingMarker,
     syncPanZoom, toggleSyncPanZoom,
     focusedImage, toggleFocusImage,
+    markerPanelCollapsed, setMarkerPanelCollapsed,
     resetPanZoom, clearImages, clearMarkers,
     image1, image2, projectFileHandle, setProjectFileHandle,
     markerSize1, markerSize2,
@@ -27,7 +28,7 @@ export const Controls: React.FC = () => {
     const factor = direction === 'in' ? 1.2 : 0.8;
     const newZoom1 = store.image1.zoom * factor;
     const newZoom2 = store.image2.zoom * factor;
-    
+
     if (store.syncPanZoom) {
       store.updatePanZoom(1, newZoom1, store.image1.panX, store.image1.panY, store.image1.rotation);
     } else {
@@ -38,8 +39,26 @@ export const Controls: React.FC = () => {
 
   const handleSave = async () => {
     const data = {
-      image1: { ...image1, file: null, brightness: undefined, contrast: undefined },
-      image2: { ...image2, file: null, brightness: undefined, contrast: undefined }
+      image1: {
+        ...image1,
+        file: null,
+        // Keep the viewport translation explicit in the project format. The
+        // pan values are the canvas position and must survive a save/load
+        // round-trip independently of the image file object.
+        panX: image1.panX,
+        panY: image1.panY,
+        brightness: undefined,
+        contrast: undefined,
+      },
+      image2: {
+        ...image2,
+        file: null,
+        panX: image2.panX,
+        panY: image2.panY,
+        brightness: undefined,
+        contrast: undefined,
+      },
+      markerPanelCollapsed,
     };
     const json = JSON.stringify(data);
 
@@ -77,20 +96,40 @@ export const Controls: React.FC = () => {
           accept: { 'application/json': ['.json'] },
         }],
       });
-      
+
       setProjectFileHandle(handle);
       const file = await handle.getFile();
       const text = await file.text();
       const data = JSON.parse(text);
-      
+
+      // Restore the layout before the canvases settle so their dimensions
+      // match the layout in which the viewport was saved.
+      if (typeof data.markerPanelCollapsed === 'boolean') {
+        setMarkerPanelCollapsed(data.markerPanelCollapsed);
+      }
+
       if (data.image1) {
         useAppStore.setState(state => ({
-          image1: { ...state.image1, ...data.image1, rotation: data.image1.rotation || 0, markers: data.image1.markers || [] }
+          image1: {
+            ...state.image1,
+            ...data.image1,
+            panX: typeof data.image1.panX === 'number' ? data.image1.panX : state.image1.panX,
+            panY: typeof data.image1.panY === 'number' ? data.image1.panY : state.image1.panY,
+            rotation: data.image1.rotation || 0,
+            markers: data.image1.markers || [],
+          }
         }));
       }
       if (data.image2) {
         useAppStore.setState(state => ({
-          image2: { ...state.image2, ...data.image2, rotation: data.image2.rotation || 0, markers: data.image2.markers || [] }
+          image2: {
+            ...state.image2,
+            ...data.image2,
+            panX: typeof data.image2.panX === 'number' ? data.image2.panX : state.image2.panX,
+            panY: typeof data.image2.panY === 'number' ? data.image2.panY : state.image2.panY,
+            rotation: data.image2.rotation || 0,
+            markers: data.image2.markers || [],
+          }
         }));
       }
     } catch (err: any) {
@@ -120,7 +159,7 @@ export const Controls: React.FC = () => {
 
       let w1 = 0, h1 = 0;
       let w2 = 0, h2 = 0;
-      
+
       let rot1Width = 0, rot1Height = 0;
       let rot2Width = 0, rot2Height = 0;
 
@@ -238,7 +277,7 @@ export const Controls: React.FC = () => {
       }
 
       const dataUrl = exportCanvas.toDataURL('image/jpeg', 0.9);
-      
+
       let filename = 'photo-compare-export.jpg';
       if (image1.file && image2.file) {
         const name1 = image1.file.name.substring(0, image1.file.name.lastIndexOf('.')) || image1.file.name;

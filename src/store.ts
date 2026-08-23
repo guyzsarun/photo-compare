@@ -7,6 +7,7 @@ interface AppState {
   isAddingMarker: boolean;
   syncPanZoom: boolean; // Now syncs pan, zoom, and rotate
   focusedImage: 1 | 2 | null; // when set, only this image is shown
+  markerPanelCollapsed: boolean;
   markerSize1: number;
   markerSize2: number;
   projectFileHandle: any;
@@ -18,6 +19,7 @@ interface AppState {
   toggleAddingMarker: () => void;
   toggleSyncPanZoom: () => void;
   toggleFocusImage: (imageIndex: 1 | 2) => void;
+  setMarkerPanelCollapsed: (collapsed: boolean) => void;
   setMarkerSize: (imageIndex: 1 | 2, size: number) => void;
 
   addMarker: (imageIndex: 1 | 2, marker: Marker) => void;
@@ -53,6 +55,7 @@ export const useAppStore = create<AppState>((set) => ({
   isAddingMarker: false,
   syncPanZoom: false, // Default to independent, per user request
   focusedImage: null,
+  markerPanelCollapsed: false,
   markerSize1: 1,
   markerSize2: 1,
   projectFileHandle: null,
@@ -64,6 +67,7 @@ export const useAppStore = create<AppState>((set) => ({
   toggleAddingMarker: () => set((state) => ({ isAddingMarker: !state.isAddingMarker })),
   toggleSyncPanZoom: () => set((state) => ({ syncPanZoom: !state.syncPanZoom })),
   toggleFocusImage: (imageIndex) => set((state) => ({ focusedImage: state.focusedImage === imageIndex ? null : imageIndex })),
+  setMarkerPanelCollapsed: (collapsed) => set({ markerPanelCollapsed: collapsed }),
   setMarkerSize: (imageIndex, size) => set(imageIndex === 1 ? { markerSize1: size } : { markerSize2: size }),
 
   addMarker: (imageIndex, marker) => set((state) => {

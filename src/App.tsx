@@ -7,9 +7,8 @@ import { MarkerPanel } from './components/MarkerPanel';
 import { useAppStore } from './store';
 
 function App() {
-  const { image1, image2, setImage1File, setImage2File, toggleAddingMarker, focusedImage } = useAppStore();
+  const { image1, image2, setImage1File, setImage2File, toggleAddingMarker, focusedImage, markerPanelCollapsed, setMarkerPanelCollapsed } = useAppStore();
   const [windowSize, setWindowSize] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const [markerPanelCollapsed, setMarkerPanelCollapsed] = useState(false);
 
   // Track raw window size; layout-driven dimensions are derived below via
   // useMemo so they update in the same render as focusedImage/panel changes
@@ -235,7 +234,7 @@ function App() {
 
         </div>
 
-        <MarkerPanel collapsed={markerPanelCollapsed} onToggle={() => setMarkerPanelCollapsed(c => !c)} />
+        <MarkerPanel collapsed={markerPanelCollapsed} onToggle={() => setMarkerPanelCollapsed(!markerPanelCollapsed)} />
       </div>
     </div>
   );
