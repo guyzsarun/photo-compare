@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAppStore } from '../store';
-import { MapPin, Link2, ZoomIn, ZoomOut, Maximize, Trash2, Download, Upload, Image as ImageIcon, Camera } from 'lucide-react';
+import { MapPin, Square, Link2, Maximize, Trash2, Download, Upload, Image as ImageIcon, Camera } from 'lucide-react';
 import clsx from 'clsx';
 
 const loadImage = (src: string): Promise<HTMLImageElement> => {
@@ -15,27 +15,15 @@ const loadImage = (src: string): Promise<HTMLImageElement> => {
 export const Controls: React.FC = () => {
   const {
     isAddingMarker, toggleAddingMarker,
+    isDrawingRect, toggleDrawingRect,
     syncPanZoom, toggleSyncPanZoom,
     focusedImage, toggleFocusImage,
     markerPanelCollapsed, setMarkerPanelCollapsed,
-    resetPanZoom, clearImages, clearMarkers,
+    resetPanZoom, clearImages, clearMarkers, clearRectangles,
     image1, image2, projectFileHandle, setProjectFileHandle,
     markerSize1, markerSize2,
+    rectBorderSize1, rectBorderSize2,
   } = useAppStore();
-
-  const handleZoom = (direction: 'in' | 'out') => {
-    const store = useAppStore.getState();
-    const factor = direction === 'in' ? 1.2 : 0.8;
-    const newZoom1 = store.image1.zoom * factor;
-    const newZoom2 = store.image2.zoom * factor;
-
-    if (store.syncPanZoom) {
-      store.updatePanZoom(1, newZoom1, store.image1.panX, store.image1.panY, store.image1.rotation);
-    } else {
-      store.updatePanZoom(1, newZoom1, store.image1.panX, store.image1.panY, store.image1.rotation);
-      store.updatePanZoom(2, newZoom2, store.image2.panX, store.image2.panY, store.image2.rotation);
-    }
-  };
 
   const handleSave = async () => {
     const data = {
@@ -117,6 +105,7 @@ export const Controls: React.FC = () => {
             panY: typeof data.image1.panY === 'number' ? data.image1.panY : state.image1.panY,
             rotation: data.image1.rotation || 0,
             markers: data.image1.markers || [],
+            rectangles: data.image1.rectangles || [],
           }
         }));
       }
@@ -129,6 +118,7 @@ export const Controls: React.FC = () => {
             panY: typeof data.image2.panY === 'number' ? data.image2.panY : state.image2.panY,
             rotation: data.image2.rotation || 0,
             markers: data.image2.markers || [],
+            rectangles: data.image2.rectangles || [],
           }
         }));
       }
@@ -241,6 +231,40 @@ export const Controls: React.FC = () => {
           ctx.stroke();
         });
         ctx.restore();
+
+        // Draw rectangles for image 1 (unfiltered)
+        ctx.save();
+        ctx.translate(rot1Width / 2, offsetY1 + rot1Height / 2);
+        ctx.rotate(rad1);
+        ctx.filter = 'none';
+
+        (image1.rectangles || []).forEach(rect => {
+          const rx = rect.x - img1.width / 2;
+          const ry = rect.y - img1.height / 2;
+          const color = rect.color || '#1db954';
+          const rectRotRad = ((rect.rotation || 0) * Math.PI) / 180;
+
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(rectRotRad);
+
+          ctx.strokeStyle = color;
+          ctx.lineWidth = rectBorderSize1 / (image1.fitScale || 1);
+          ctx.strokeRect(0, 0, rect.width, rect.height);
+
+          // Draw label
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+          const textPadding = (4 / (image1.fitScale || 1)) * markerSize1;
+          const fontSize = (14 / (image1.fitScale || 1)) * markerSize1;
+          ctx.font = `${fontSize}px sans-serif`;
+          const textWidth = ctx.measureText(rect.label).width;
+          ctx.fillRect(0, -fontSize - textPadding * 2, textWidth + textPadding * 2, fontSize + textPadding * 2);
+
+          ctx.fillStyle = color;
+          ctx.fillText(rect.label, textPadding, -textPadding);
+          ctx.restore();
+        });
+        ctx.restore();
       }
 
       // Draw Comparison Canvas (image2)
@@ -272,6 +296,40 @@ export const Controls: React.FC = () => {
           ctx.lineWidth = radius / 6;
           ctx.strokeStyle = '#ffffff';
           ctx.stroke();
+        });
+        ctx.restore();
+
+        // Draw rectangles for image 2 (unfiltered)
+        ctx.save();
+        ctx.translate(offsetX2 + rot2Width / 2, offsetY2 + rot2Height / 2);
+        ctx.rotate(rad2);
+        ctx.filter = 'none';
+
+        (image2.rectangles || []).forEach(rect => {
+          const rx = rect.x - img2.width / 2;
+          const ry = rect.y - img2.height / 2;
+          const color = rect.color || '#1db954';
+          const rectRotRad = ((rect.rotation || 0) * Math.PI) / 180;
+
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(rectRotRad);
+
+          ctx.strokeStyle = color;
+          ctx.lineWidth = rectBorderSize2 / (image2.fitScale || 1);
+          ctx.strokeRect(0, 0, rect.width, rect.height);
+
+          // Draw label
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+          const textPadding = (4 / (image2.fitScale || 1)) * markerSize2;
+          const fontSize = (14 / (image2.fitScale || 1)) * markerSize2;
+          ctx.font = `${fontSize}px sans-serif`;
+          const textWidth = ctx.measureText(rect.label).width;
+          ctx.fillRect(0, -fontSize - textPadding * 2, textWidth + textPadding * 2, fontSize + textPadding * 2);
+
+          ctx.fillStyle = color;
+          ctx.fillText(rect.label, textPadding, -textPadding);
+          ctx.restore();
         });
         ctx.restore();
       }
@@ -392,8 +450,6 @@ export const Controls: React.FC = () => {
 
   const hasImages = image1.dataUrl || image2.dataUrl;
 
-  const secondaryBtn =
-    'flex items-center gap-2 px-4 py-1.5 rounded-full bg-raised text-content hover:bg-[#3a3a3a] transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-raised text-sm font-medium';
   const iconBtn =
     'p-2 rounded-full bg-raised text-muted hover:text-content hover:bg-[#3a3a3a] transition-colors active:scale-95';
 
@@ -407,21 +463,44 @@ export const Controls: React.FC = () => {
 
         <div className="w-px h-6 bg-line mx-1"></div>
 
-        <button onClick={handleSave} disabled={!hasImages} className={secondaryBtn} title="Save project (images & markers)">
-          <Download size={16} /> Save
-        </button>
+        {/* Save/Load Group */}
+        <div className="flex items-center bg-raised rounded-full border border-line overflow-hidden">
+          <button
+            onClick={handleSave}
+            disabled={!hasImages}
+            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium border-r border-line"
+            title="Save project (images & markers)"
+          >
+            <Download size={15} /> Save
+          </button>
+          <button
+            onClick={handleLoad}
+            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium"
+            title="Load project"
+          >
+            <Upload size={15} /> Load
+          </button>
+        </div>
 
-        <button onClick={handleLoad} className={secondaryBtn} title="Load project">
-          <Upload size={16} /> Load
-        </button>
-
-        <button onClick={handleExportJPG} disabled={!hasImages} className={secondaryBtn} title="Export full-resolution JPG with markers">
-          <ImageIcon size={16} /> Export JPG
-        </button>
-
-        <button onClick={handleExportCurrentView} disabled={!hasImages} className={secondaryBtn} title="Export the current view (pan, zoom, rotation & filters as shown)">
-          <Camera size={16} /> Export View
-        </button>
+        {/* Export Group */}
+        <div className="flex items-center bg-raised rounded-full border border-line overflow-hidden">
+          <button
+            onClick={handleExportJPG}
+            disabled={!hasImages}
+            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium border-r border-line"
+            title="Export full-resolution JPG with markers"
+          >
+            <ImageIcon size={15} /> Export JPG
+          </button>
+          <button
+            onClick={handleExportCurrentView}
+            disabled={!hasImages}
+            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium"
+            title="Export the current view (pan, zoom, rotation & filters as shown)"
+          >
+            <Camera size={15} /> Export View
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center gap-2">
@@ -440,6 +519,22 @@ export const Controls: React.FC = () => {
         >
           <MapPin size={18} className={isAddingMarker ? 'animate-pulse' : ''} />
           {isAddingMarker ? 'Placing markers' : 'Add marker'}
+        </button>
+
+        <button
+          onClick={toggleDrawingRect}
+          disabled={!hasImages}
+          className={clsx(
+            'flex items-center gap-2 pl-4 pr-5 py-2 rounded-full font-semibold text-sm transition-all duration-200 active:scale-95',
+            !hasImages
+              ? 'opacity-40 cursor-not-allowed bg-raised text-muted'
+              : isDrawingRect
+                ? 'bg-accent hover:bg-accent-hover text-black shadow-[0_0_18px_rgba(29,185,84,0.5)]'
+                : 'bg-raised text-muted hover:text-content hover:bg-[#3a3a3a] hover:scale-105'
+          )}
+        >
+          <Square size={16} className={isDrawingRect ? 'animate-pulse' : ''} />
+          {isDrawingRect ? 'Drawing areas' : 'Draw area'}
         </button>
 
         <div className="w-px h-8 bg-line mx-1"></div>
@@ -478,12 +573,6 @@ export const Controls: React.FC = () => {
           <Link2 size={20} />
         </button>
 
-        <button onClick={() => handleZoom('in')} className={iconBtn} title="Zoom in">
-          <ZoomIn size={20} />
-        </button>
-        <button onClick={() => handleZoom('out')} className={iconBtn} title="Zoom out">
-          <ZoomOut size={20} />
-        </button>
         <button onClick={resetPanZoom} className={iconBtn} title="Reset view">
           <Maximize size={20} />
         </button>
@@ -491,10 +580,10 @@ export const Controls: React.FC = () => {
         <div className="w-px h-8 bg-line mx-1"></div>
 
         <button
-          onClick={clearMarkers}
-          disabled={image1.markers.length === 0 && image2.markers.length === 0}
+          onClick={() => { clearMarkers(); clearRectangles(); }}
+          disabled={image1.markers.length === 0 && image2.markers.length === 0 && image1.rectangles.length === 0 && image2.rectangles.length === 0}
           className="p-2 rounded-full bg-raised text-muted hover:bg-danger hover:text-white transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-raised disabled:hover:text-muted"
-          title="Clear all markers"
+          title="Clear all markers & areas"
         >
           <Trash2 size={20} />
         </button>

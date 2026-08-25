@@ -8,13 +8,32 @@ interface MarkerPanelProps {
 }
 
 export const MarkerPanel: React.FC<MarkerPanelProps> = ({ collapsed, onToggle }) => {
-  const { image1, image2, removeMarker, updateMarkerLabel, updateMarkerColor, markerSize1, markerSize2, setMarkerSize } = useAppStore();
+  const {
+    image1,
+    image2,
+    removeMarker,
+    updateMarkerLabel,
+    updateMarkerColor,
+    removeRectangle,
+    updateRectangleLabel,
+    updateRectangleColor,
+    markerSize1,
+    markerSize2,
+    rectBorderSize1,
+    rectBorderSize2,
+    setMarkerSize,
+    setRectBorderSize,
+  } = useAppStore();
 
-  // Combine markers from both images or just show them grouped
   const markers1 = image1.markers;
   const markers2 = image2.markers;
+  const rects1 = image1.rectangles || [];
+  const rects2 = image2.rectangles || [];
 
   const allMarkerIds = Array.from(new Set([...markers1.map(m => m.id), ...markers2.map(m => m.id)]));
+  const allRectIds = Array.from(new Set([...rects1.map(r => r.id), ...rects2.map(r => r.id)]));
+
+  const totalAnnotations = allMarkerIds.length + allRectIds.length;
 
   if (collapsed) {
     return (
@@ -22,7 +41,7 @@ export const MarkerPanel: React.FC<MarkerPanelProps> = ({ collapsed, onToggle })
         <button
           onClick={onToggle}
           className="w-full flex items-center justify-center py-3 text-muted hover:text-content hover:bg-raised transition-colors"
-          title="Expand markers panel"
+          title="Expand annotations panel"
         >
           <ChevronLeft size={16} />
         </button>
@@ -31,7 +50,7 @@ export const MarkerPanel: React.FC<MarkerPanelProps> = ({ collapsed, onToggle })
             className="text-xs text-muted font-semibold tracking-widest select-none"
             style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
           >
-            MARKERS {allMarkerIds.length > 0 ? `(${allMarkerIds.length})` : ''}
+            ANNOTATIONS {totalAnnotations > 0 ? `(${totalAnnotations})` : ''}
           </span>
         </div>
       </div>
@@ -42,8 +61,8 @@ export const MarkerPanel: React.FC<MarkerPanelProps> = ({ collapsed, onToggle })
     <div className="w-80 bg-elevated border-l border-line flex flex-col h-full z-10 overflow-hidden">
       <div className="p-4 border-b border-line flex items-start justify-between">
         <div className="flex-1 min-w-0 pr-2">
-          <h2 className="font-display text-lg font-bold text-content">Markers</h2>
-          <p className="text-sm text-muted">Click an image to place a point</p>
+          <h2 className="font-display text-lg font-bold text-content">Annotations</h2>
+          <p className="text-sm text-muted">Click to place markers or drag to draw areas</p>
           <div className="flex items-center gap-2 mt-3">
             <span className="text-xs text-muted shrink-0 w-16">Ref size</span>
             <input
@@ -74,73 +93,169 @@ export const MarkerPanel: React.FC<MarkerPanelProps> = ({ collapsed, onToggle })
               {markerSize2.toFixed(1)}×
             </span>
           </div>
+          <div className="flex items-center gap-2 mt-1.5 border-t border-line pt-2.5">
+            <span className="text-xs text-muted shrink-0 w-16">Ref border</span>
+            <input
+              type="range"
+              min="1"
+              max="10"
+              step="0.5"
+              value={rectBorderSize1}
+              onChange={(e) => setRectBorderSize(1, Number(e.target.value))}
+              className="flex-1 h-1.5 accent-accent cursor-pointer"
+            />
+            <span className="text-xs text-muted w-8 text-right shrink-0 tabular-nums">
+              {rectBorderSize1.toFixed(1)}px
+            </span>
+          </div>
+          <div className="flex items-center gap-2 mt-1.5">
+            <span className="text-xs text-muted shrink-0 w-16">Comp border</span>
+            <input
+              type="range"
+              min="1"
+              max="10"
+              step="0.5"
+              value={rectBorderSize2}
+              onChange={(e) => setRectBorderSize(2, Number(e.target.value))}
+              className="flex-1 h-1.5 accent-accent cursor-pointer"
+            />
+            <span className="text-xs text-muted w-8 text-right shrink-0 tabular-nums">
+              {rectBorderSize2.toFixed(1)}px
+            </span>
+          </div>
         </div>
         <button
           onClick={onToggle}
           className="mt-1 p-1 text-muted hover:text-content hover:bg-raised rounded transition-colors"
-          title="Collapse markers panel"
+          title="Collapse annotations panel"
         >
           <ChevronRight size={16} />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-slim p-4 space-y-2">
-        {allMarkerIds.length === 0 ? (
+      <div className="flex-1 overflow-y-auto scrollbar-slim p-4 space-y-4">
+        {totalAnnotations === 0 ? (
           <div className="text-center text-muted text-sm mt-10">
-            No markers yet — click an image to add one
+            No markers or areas yet — click or drag on an image to add them
           </div>
         ) : (
-          allMarkerIds.map(id => {
-            const m1 = markers1.find(m => m.id === id);
-            const m2 = markers2.find(m => m.id === id);
-            const label = m1?.label || m2?.label || '';
-            const color = m1?.color || m2?.color || '#1db954';
+          <>
+            {/* Markers Section */}
+            {allMarkerIds.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-muted uppercase tracking-wider pl-1">Markers</h3>
+                {allMarkerIds.map(id => {
+                  const m1 = markers1.find(m => m.id === id);
+                  const m2 = markers2.find(m => m.id === id);
+                  const label = m1?.label || m2?.label || '';
+                  const color = m1?.color || m2?.color || '#ef4444';
 
-            return (
-              <div
-                key={id}
-                onClick={() => window.dispatchEvent(new CustomEvent('center-marker', { detail: { id } }))}
-                className="bg-raised rounded-lg p-3 border border-line flex flex-col gap-3 group transition-colors hover:bg-[#3a3a3a] cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 border-2"
-                    style={{ backgroundColor: `${color}33`, borderColor: color, color }}
-                  >
-                    {label}
-                  </div>
+                  return (
+                    <div
+                      key={id}
+                      onClick={() => window.dispatchEvent(new CustomEvent('center-marker', { detail: { id } }))}
+                      className="bg-raised rounded-lg p-3 border border-line flex flex-col gap-3 group transition-colors hover:bg-[#3a3a3a] cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 border-2"
+                          style={{ backgroundColor: `${color}33`, borderColor: color, color }}
+                        >
+                          {label}
+                        </div>
 
-                  <input
-                    type="text"
-                    value={label}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => updateMarkerLabel(id, e.target.value)}
-                    className="bg-base border border-line rounded px-2 py-1 flex-1 text-sm text-content placeholder:text-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-                    placeholder="Label…"
-                  />
+                        <input
+                          type="text"
+                          value={label}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateMarkerLabel(id, e.target.value)}
+                          className="bg-base border border-line rounded px-2 py-1 flex-1 text-sm text-content placeholder:text-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          placeholder="Label…"
+                        />
 
-                  <button
-                    onClick={(e) => { e.stopPropagation(); removeMarker(id); }}
-                    className="text-muted hover:text-danger p-1 rounded-md hover:bg-base transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
-                    title="Remove marker"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); removeMarker(id); }}
+                          className="text-muted hover:text-danger p-1 rounded-md hover:bg-base transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                          title="Remove marker"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
 
-                <div className="flex items-center gap-2 px-1">
-                  <span className="text-xs text-muted">Color</span>
-                  <input
-                    type="color"
-                    value={color}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => updateMarkerColor(id, e.target.value)}
-                    className="w-full h-7 cursor-pointer bg-transparent rounded border-none p-0"
-                  />
-                </div>
+                      <div className="flex items-center gap-2 px-1">
+                        <span className="text-xs text-muted">Color</span>
+                        <input
+                          type="color"
+                          value={color}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateMarkerColor(id, e.target.value)}
+                          className="w-full h-7 cursor-pointer bg-transparent rounded border-none p-0"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })
+            )}
+
+            {/* Rectangles Section */}
+            {allRectIds.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold text-muted uppercase tracking-wider pl-1">Scoped Areas</h3>
+                {allRectIds.map(id => {
+                  const r1 = rects1.find(r => r.id === id);
+                  const r2 = rects2.find(r => r.id === id);
+                  const label = r1?.label || r2?.label || '';
+                  const color = r1?.color || r2?.color || '#1db954';
+
+                  return (
+                    <div
+                      key={id}
+                      onClick={() => window.dispatchEvent(new CustomEvent('center-rectangle', { detail: { id } }))}
+                      className="bg-raised rounded-lg p-3 border border-line flex flex-col gap-3 group transition-colors hover:bg-[#3a3a3a] cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-8 h-8 rounded flex items-center justify-center font-bold text-xs shrink-0 border-2"
+                          style={{ backgroundColor: `${color}33`, borderColor: color, color }}
+                        >
+                          {label}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={label}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateRectangleLabel(id, e.target.value)}
+                          className="bg-base border border-line rounded px-2 py-1 flex-1 text-sm text-content placeholder:text-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                          placeholder="Label…"
+                        />
+
+                        <button
+                          onClick={(e) => { e.stopPropagation(); removeRectangle(id); }}
+                          className="text-muted hover:text-danger p-1 rounded-md hover:bg-base transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                          title="Remove area"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2 px-1">
+                        <span className="text-xs text-muted">Color</span>
+                        <input
+                          type="color"
+                          value={color}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateRectangleColor(id, e.target.value)}
+                          className="w-full h-7 cursor-pointer bg-transparent rounded border-none p-0"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

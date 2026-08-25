@@ -5,9 +5,11 @@ describe('useAppStore', () => {
   beforeEach(() => {
     const state = useAppStore.getState();
     if (state.isAddingMarker) state.toggleAddingMarker();
+    if (state.isDrawingRect) state.toggleDrawingRect();
     if (state.syncPanZoom) state.toggleSyncPanZoom();
     state.clearImages();
     state.clearMarkers();
+    state.clearRectangles();
   });
 
   describe('initial state', () => {
@@ -55,6 +57,12 @@ describe('useAppStore', () => {
       expect(state.image1.contrast).toBe(100);
       expect(state.image2.brightness).toBe(100);
       expect(state.image2.contrast).toBe(100);
+    });
+
+    it('should have default rectBorderSize as 2', () => {
+      const state = useAppStore.getState();
+      expect(state.rectBorderSize1).toBe(2);
+      expect(state.rectBorderSize2).toBe(2);
     });
   });
 
@@ -311,6 +319,113 @@ describe('useAppStore', () => {
       const state = useAppStore.getState();
       expect(state.image1.markers).toHaveLength(0);
       expect(state.image2.markers).toHaveLength(0);
+    });
+  });
+
+  describe('toggleDrawingRect', () => {
+    it('should toggle isDrawingRect from false to true and reset isAddingMarker', () => {
+      useAppStore.getState().toggleAddingMarker();
+      expect(useAppStore.getState().isAddingMarker).toBe(true);
+
+      useAppStore.getState().toggleDrawingRect();
+      expect(useAppStore.getState().isDrawingRect).toBe(true);
+      expect(useAppStore.getState().isAddingMarker).toBe(false);
+    });
+
+    it('should toggle isDrawingRect from true to false', () => {
+      useAppStore.getState().toggleDrawingRect();
+      useAppStore.getState().toggleDrawingRect();
+      expect(useAppStore.getState().isDrawingRect).toBe(false);
+    });
+  });
+
+  describe('addRectangle', () => {
+    it('should add rectangle to image1', () => {
+      const rect = { id: 'r1', x: 10, y: 20, width: 100, height: 200, label: 'R1', color: '#ff0000' };
+      useAppStore.getState().addRectangle(1, rect);
+
+      const state = useAppStore.getState();
+      expect(state.image1.rectangles).toHaveLength(1);
+      expect(state.image1.rectangles[0]).toEqual(rect);
+    });
+
+    it('should add rectangle to image2', () => {
+      const rect = { id: 'r2', x: 50, y: 50, width: 80, height: 80, label: 'R2' };
+      useAppStore.getState().addRectangle(2, rect);
+
+      const state = useAppStore.getState();
+      expect(state.image2.rectangles).toHaveLength(1);
+      expect(state.image2.rectangles[0]).toEqual(rect);
+    });
+  });
+
+  describe('removeRectangle', () => {
+    it('should remove rectangle from both images', () => {
+      useAppStore.getState().addRectangle(1, { id: 'r1', x: 10, y: 10, width: 50, height: 50, label: 'R1' });
+      useAppStore.getState().addRectangle(2, { id: 'r1', x: 15, y: 15, width: 50, height: 50, label: 'R1' });
+      useAppStore.getState().removeRectangle('r1');
+
+      const state = useAppStore.getState();
+      expect(state.image1.rectangles).toHaveLength(0);
+      expect(state.image2.rectangles).toHaveLength(0);
+    });
+  });
+
+  describe('updateRectangleLabel', () => {
+    it('should update label in both images', () => {
+      useAppStore.getState().addRectangle(1, { id: 'r1', x: 10, y: 10, width: 50, height: 50, label: 'Old' });
+      useAppStore.getState().updateRectangleLabel('r1', 'New');
+
+      const state = useAppStore.getState();
+      expect(state.image1.rectangles[0].label).toBe('New');
+    });
+  });
+
+  describe('updateRectangleColor', () => {
+    it('should update color in both images', () => {
+      useAppStore.getState().addRectangle(1, { id: 'r1', x: 10, y: 10, width: 50, height: 50, label: 'R1' });
+      useAppStore.getState().updateRectangleColor('r1', '#0000ff');
+
+      const state = useAppStore.getState();
+      expect(state.image1.rectangles[0].color).toBe('#0000ff');
+    });
+  });
+
+  describe('updateRectanglePosition', () => {
+    it('should update position and rotation on specified image', () => {
+      useAppStore.getState().addRectangle(1, { id: 'r1', x: 10, y: 10, width: 50, height: 50, label: 'R1' });
+      useAppStore.getState().updateRectanglePosition(1, 'r1', 20, 30, 70, 80, 45);
+
+      const state = useAppStore.getState();
+      expect(state.image1.rectangles[0].x).toBe(20);
+      expect(state.image1.rectangles[0].y).toBe(30);
+      expect(state.image1.rectangles[0].width).toBe(70);
+      expect(state.image1.rectangles[0].height).toBe(80);
+      expect(state.image1.rectangles[0].rotation).toBe(45);
+    });
+  });
+
+  describe('clearRectangles', () => {
+    it('should clear all rectangles from both images', () => {
+      useAppStore.getState().addRectangle(1, { id: 'r1', x: 10, y: 10, width: 50, height: 50, label: 'R1' });
+      useAppStore.getState().addRectangle(2, { id: 'r2', x: 15, y: 15, width: 50, height: 50, label: 'R2' });
+      useAppStore.getState().clearRectangles();
+
+      const state = useAppStore.getState();
+      expect(state.image1.rectangles).toHaveLength(0);
+      expect(state.image2.rectangles).toHaveLength(0);
+    });
+  });
+
+  describe('setRectBorderSize', () => {
+    it('should set rectBorderSize1', () => {
+      useAppStore.getState().setRectBorderSize(1, 4.5);
+      expect(useAppStore.getState().rectBorderSize1).toBe(4.5);
+    });
+
+    it('should set rectBorderSize2', () => {
+      useAppStore.getState().setRectBorderSize(2, 6);
+      expect(useAppStore.getState().rectBorderSize2).toBe(6);
     });
   });
 });

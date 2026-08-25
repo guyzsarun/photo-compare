@@ -19,7 +19,9 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
 
   const state = useAppStore(s => imageIndex === 1 ? s.image1 : s.image2);
   const isAddingMarker = useAppStore(s => s.isAddingMarker);
+  const isDrawingRect = useAppStore(s => s.isDrawingRect);
   const markerSize = useAppStore(s => imageIndex === 1 ? s.markerSize1 : s.markerSize2);
+  const rectBorderSize = useAppStore(s => imageIndex === 1 ? s.rectBorderSize1 : s.rectBorderSize2);
 
   const safeRotation = state.rotation || 0;
 
@@ -115,9 +117,55 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
           };
           appState.addMarker(imageIndex, newMarker);
         }
+      } else if (appState.isDrawingRect && imageObjRef.current) {
+        if (opt.target && (opt.target.name === 'marker' || opt.target.name === 'rectangle')) return;
+
+        const pointer = canvas.getPointer(opt.e);
+        const img = imageObjRef.current;
+
+        const imgCenterX = img.left || 0;
+        const imgCenterY = img.top || 0;
+
+        const px = pointer.x - imgCenterX;
+        const py = pointer.y - imgCenterY;
+
+        const rad = -currentRot * (Math.PI / 180);
+        const rx = px * Math.cos(rad) - py * Math.sin(rad);
+        const ry = px * Math.sin(rad) + py * Math.cos(rad);
+
+        const unscaledX = rx / (img.scaleX || 1);
+        const unscaledY = ry / (img.scaleY || 1);
+
+        const originalWidth = img.width || 0;
+        const originalHeight = img.height || 0;
+
+        const x = unscaledX + originalWidth / 2;
+        const y = unscaledY + originalHeight / 2;
+
+        if (x >= 0 && x <= originalWidth && y >= 0 && y <= originalHeight) {
+          (canvas as any).isDrawingRectActive = true;
+          (canvas as any).rectStartX = pointer.x;
+          (canvas as any).rectStartY = pointer.y;
+
+          const tempRect = new fabric.Rect({
+            left: pointer.x,
+            top: pointer.y,
+            width: 0,
+            height: 0,
+            fill: 'rgba(29, 185, 84, 0.15)',
+            stroke: '#1db954',
+            strokeWidth: imageIndex === 1 ? appState.rectBorderSize1 : appState.rectBorderSize2,
+            selectable: false,
+            evented: false,
+            originX: 'left',
+            originY: 'top',
+          });
+          canvas.add(tempRect);
+          (canvas as any).activeTempRect = tempRect;
+        }
       } else if (evt.altKey || opt.e.button === 0) { // Allow drag
-        if (!appState.isAddingMarker) {
-          if (opt.target && opt.target.name === 'marker') return;
+        if (!appState.isAddingMarker && !appState.isDrawingRect) {
+          if (opt.target && (opt.target.name === 'marker' || opt.target.name === 'rectangle')) return;
 
           (canvas as any).isDragging = true;
           canvas.selection = false;
@@ -128,6 +176,26 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
     });
 
     canvas.on('mouse:move', (opt) => {
+      if ((canvas as any).isDrawingRectActive && (canvas as any).activeTempRect) {
+        const pointer = canvas.getPointer(opt.e);
+        const startX = (canvas as any).rectStartX;
+        const startY = (canvas as any).rectStartY;
+
+        const x = Math.min(pointer.x, startX);
+        const y = Math.min(pointer.y, startY);
+        const w = Math.abs(pointer.x - startX);
+        const h = Math.abs(pointer.y - startY);
+
+        (canvas as any).activeTempRect.set({
+          left: x,
+          top: y,
+          width: w,
+          height: h,
+        });
+        canvas.requestRenderAll();
+        return;
+      }
+
       if ((canvas as any).isRotating) {
         const e = opt.e as MouseEvent;
         const rect = canvas.getElement().getBoundingClientRect();
@@ -173,7 +241,76 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
       }
     });
 
-    canvas.on('mouse:up', () => {
+    canvas.on('mouse:up', (opt) => {
+      if ((canvas as any).isDrawingRectActive) {
+        (canvas as any).isDrawingRectActive = false;
+        const tempRect = (canvas as any).activeTempRect;
+        if (tempRect) {
+          canvas.remove(tempRect);
+          (canvas as any).activeTempRect = null;
+
+          const pointer = canvas.getPointer(opt.e);
+          const startX = (canvas as any).rectStartX;
+          const startY = (canvas as any).rectStartY;
+
+          // Convert corners to un-rotated image coordinates
+          const img = imageObjRef.current;
+          if (img) {
+            const imgCenterX = img.left || 0;
+            const imgCenterY = img.top || 0;
+            const appState = useAppStore.getState();
+            const currentState = imageIndex === 1 ? appState.image1 : appState.image2;
+            const currentRot = currentState.rotation || 0;
+            const rad = -currentRot * (Math.PI / 180);
+
+            const getImgCoords = (cx: number, cy: number) => {
+              const px = cx - imgCenterX;
+              const py = cy - imgCenterY;
+              const rx = px * Math.cos(rad) - py * Math.sin(rad);
+              const ry = px * Math.sin(rad) + py * Math.cos(rad);
+              const unscaledX = rx / (img.scaleX || 1);
+              const unscaledY = ry / (img.scaleY || 1);
+              return {
+                x: unscaledX + (img.width || 0) / 2,
+                y: unscaledY + (img.height || 0) / 2,
+              };
+            };
+
+            const pStart = getImgCoords(startX, startY);
+            const pEnd = getImgCoords(pointer.x, pointer.y);
+
+            const originalWidth = img.width || 0;
+            const originalHeight = img.height || 0;
+
+            const x1 = Math.max(0, Math.min(originalWidth, pStart.x));
+            const y1 = Math.max(0, Math.min(originalHeight, pStart.y));
+            const x2 = Math.max(0, Math.min(originalWidth, pEnd.x));
+            const y2 = Math.max(0, Math.min(originalHeight, pEnd.y));
+
+            const imgX = Math.min(x1, x2);
+            const imgY = Math.min(y1, y2);
+            const imgW = Math.abs(x1 - x2);
+            const imgH = Math.abs(y1 - y2);
+
+            // Minimum 5px on the image to place a rectangle
+            if (imgW > 5 && imgH > 5) {
+              const allRects = [...appState.image1.rectangles, ...appState.image2.rectangles];
+              const nextNum = allRects.length + 1;
+
+              const newRect = {
+                id: Date.now().toString(),
+                x: imgX,
+                y: imgY,
+                width: imgW,
+                height: imgH,
+                label: `R${nextNum}`,
+              };
+              appState.addRectangle(imageIndex, newRect);
+            }
+          }
+        }
+      }
+
       if (!canvas.viewportTransform) return;
       canvas.setViewportTransform(canvas.viewportTransform);
       (canvas as any).isDragging = false;
@@ -245,10 +382,17 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
       ) return;
 
       const active = fabricRef.current?.getActiveObject();
-      if (active && (active as any).name === 'marker') {
-        const markerId = (active as any).data?.markerId;
-        if (markerId) {
-          useAppStore.getState().removeMarker(markerId);
+      if (active) {
+        if ((active as any).name === 'marker') {
+          const markerId = (active as any).data?.markerId;
+          if (markerId) {
+            useAppStore.getState().removeMarker(markerId);
+          }
+        } else if ((active as any).name === 'rectangle') {
+          const rectId = (active as any).data?.rectangleId;
+          if (rectId) {
+            useAppStore.getState().removeRectangle(rectId);
+          }
         }
       }
     };
@@ -561,11 +705,173 @@ export const ImageCanvas: React.FC<ImageCanvasProps> = ({ imageIndex, width, hei
     };
   }, [imageIndex, width, height, safeRotation]);
 
+  // Render Rectangles
+  useEffect(() => {
+    if (!fabricRef.current || !imageObjRef.current) return;
+    const canvas = fabricRef.current;
+    const img = imageObjRef.current;
+
+    // Remove existing rectangles and labels
+    const objects = canvas.getObjects();
+    objects.forEach(obj => {
+      if (obj.name === 'rectangle' || obj.name === 'rectangle-label') {
+        canvas.remove(obj);
+      }
+    });
+
+    const imgCenterX = img.left || 0;
+    const imgCenterY = img.top || 0;
+    const rad = safeRotation * (Math.PI / 180);
+
+    // Add rectangles
+    (state.rectangles || []).forEach(rectangle => {
+      // Find absolute canvas position of rectangle's top-left corner
+      const cx = rectangle.x - (img.width || 0) / 2;
+      const cy = rectangle.y - (img.height || 0) / 2;
+      const px = cx * (img.scaleX || 1);
+      const py = cy * (img.scaleY || 1);
+      const rx = px * Math.cos(rad) - py * Math.sin(rad);
+      const ry = px * Math.sin(rad) + py * Math.cos(rad);
+      const absoluteX = imgCenterX + rx;
+      const absoluteY = imgCenterY + ry;
+
+      const rectColor = rectangle.color || '#1db954';
+      const rectAngle = safeRotation + (rectangle.rotation || 0);
+      const rect = new fabric.Rect({
+        left: absoluteX,
+        top: absoluteY,
+        width: rectangle.width * (img.scaleX || 1),
+        height: rectangle.height * (img.scaleY || 1),
+        fill: 'rgba(0, 0, 0, 0)',
+        stroke: rectColor,
+        strokeWidth: rectBorderSize,
+        originX: 'left',
+        originY: 'top',
+        angle: rectAngle,
+        selectable: true,
+        evented: true,
+        hasControls: true,
+        hasBorders: true,
+        lockRotation: false,
+        cornerColor: rectColor,
+        cornerSize: 8,
+        transparentCorners: false,
+        hoverCursor: 'move',
+        name: 'rectangle',
+        data: { rectangleId: rectangle.id },
+      });
+
+      // Update position and rotation on drag/scale/rotate modified
+      rect.on('modified', (e) => {
+        const target = e.target;
+        if (!target) return;
+
+        // target.left and target.top are the new canvas coordinates of the top-left corner
+        const rx = target.left! - imgCenterX;
+        const ry = target.top! - imgCenterY;
+
+        const un_rad = -safeRotation * (Math.PI / 180);
+        const px = rx * Math.cos(un_rad) - ry * Math.sin(un_rad);
+        const py = rx * Math.sin(un_rad) + ry * Math.cos(un_rad);
+
+        const cx = px / (img.scaleX || 1);
+        const cy = py / (img.scaleY || 1);
+
+        const x = cx + (img.width || 0) / 2;
+        const y = cy + (img.height || 0) / 2;
+
+        const width = (target.width! * target.scaleX!) / (img.scaleX || 1);
+        const height = (target.height! * target.scaleY!) / (img.scaleY || 1);
+        const relativeRotation = target.angle! - safeRotation;
+
+        useAppStore.getState().updateRectanglePosition(imageIndex, rectangle.id, x, y, width, height, relativeRotation);
+      });
+
+      canvas.add(rect);
+
+      // Label positioning
+      // Offset by 25 pixels above top-left corner, in rotated coordinates of the rectangle
+      const labelOffset = -25;
+      const rectRad = rectAngle * (Math.PI / 180);
+      const labelLeft = absoluteX - labelOffset * Math.sin(rectRad);
+      const labelTop = absoluteY + labelOffset * Math.cos(rectRad);
+
+      const labelText = new fabric.Text(rectangle.label || '', {
+        left: labelLeft,
+        top: labelTop,
+        fontSize: 14 * markerSize,
+        fill: rectColor,
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        padding: 4,
+        originX: 'left',
+        originY: 'top',
+        selectable: false,
+        evented: false,
+        angle: rectAngle,
+        name: 'rectangle-label',
+      });
+
+      canvas.add(labelText);
+    });
+
+    canvas.requestRenderAll();
+  }, [state.rectangles, state.dataUrl, safeRotation, imageLoadedKey, width, height, resizeKey, markerSize, rectBorderSize]);
+
+  // Handle snapping to rectangle
+  useEffect(() => {
+    const handleCenterRectangle = (e: Event) => {
+      const customEvent = e as CustomEvent<{ id: string }>;
+      const rectId = customEvent.detail.id;
+
+      const st = useAppStore.getState();
+      const currentState = imageIndex === 1 ? st.image1 : st.image2;
+      const rect = currentState.rectangles.find(r => r.id === rectId);
+
+      if (rect && fabricRef.current && imageObjRef.current) {
+        const canvas = fabricRef.current;
+        const img = imageObjRef.current;
+
+        const imgCenterX = img.left || 0;
+        const imgCenterY = img.top || 0;
+
+        // Center point of the rectangle in unscaled image coordinates
+        const centerX = rect.x + rect.width / 2;
+        const centerY = rect.y + rect.height / 2;
+
+        const cx = centerX - (img.width || 0) / 2;
+        const cy = centerY - (img.height || 0) / 2;
+
+        const px = cx * (img.scaleX || 1);
+        const py = cy * (img.scaleY || 1);
+
+        const rad = safeRotation * (Math.PI / 180);
+        const rx = px * Math.cos(rad) - py * Math.sin(rad);
+        const ry = px * Math.sin(rad) + py * Math.cos(rad);
+
+        const absoluteX = imgCenterX + rx;
+        const absoluteY = imgCenterY + ry;
+
+        const currentZoom = canvas.getZoom();
+        const targetZoom = Math.max(currentZoom, 2); // Zoom to 2x, or keep current if higher
+
+        const newPanX = (width / 2) - absoluteX * targetZoom;
+        const newPanY = (height / 2) - absoluteY * targetZoom;
+
+        st.updatePanZoom(imageIndex, targetZoom, newPanX, newPanY, safeRotation);
+      }
+    };
+
+    window.addEventListener('center-rectangle', handleCenterRectangle);
+    return () => {
+      window.removeEventListener('center-rectangle', handleCenterRectangle);
+    };
+  }, [imageIndex, width, height, safeRotation]);
+
   return (
     <div
       ref={containerRef}
       style={{ filter: `brightness(${state.brightness ?? 100}%) contrast(${state.contrast ?? 100}%)` }}
-      className={`relative rounded-lg border border-line overflow-hidden ${isAddingMarker ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
+      className={`relative rounded-lg border border-line overflow-hidden ${(isAddingMarker || isDrawingRect) ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
     />
   );
 };
