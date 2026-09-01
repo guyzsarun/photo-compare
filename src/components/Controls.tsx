@@ -25,7 +25,7 @@ export const Controls: React.FC = () => {
     rectBorderSize1, rectBorderSize2,
   } = useAppStore();
 
-  const handleSave = async () => {
+  const getProjectJson = () => {
     const data = {
       image1: {
         ...image1,
@@ -48,7 +48,17 @@ export const Controls: React.FC = () => {
       },
       markerPanelCollapsed,
     };
-    const json = JSON.stringify(data);
+    return JSON.stringify(data);
+  };
+
+  const writeProjectFile = async (handle: any, json: string) => {
+    const writable = await handle.createWritable();
+    await writable.write(json);
+    await writable.close();
+  };
+
+  const handleSave = async () => {
+    const json = getProjectJson();
 
     try {
       let handle = projectFileHandle;
@@ -64,9 +74,30 @@ export const Controls: React.FC = () => {
         setProjectFileHandle(handle);
       }
 
-      const writable = await handle.createWritable();
-      await writable.write(json);
-      await writable.close();
+      await writeProjectFile(handle, json);
+    } catch (err: any) {
+      if (err.name !== 'AbortError') {
+        console.error('Failed to save project:', err);
+        alert('Failed to save project file.');
+      }
+    }
+  };
+
+  const handleSaveAs = async () => {
+    const json = getProjectJson();
+
+    try {
+      // @ts-ignore
+      const handle = await window.showSaveFilePicker({
+        suggestedName: projectFileHandle?.name || 'photo-compare-project.json',
+        types: [{
+          description: 'JSON Files',
+          accept: { 'application/json': ['.json'] },
+        }],
+      });
+      setProjectFileHandle(handle);
+
+      await writeProjectFile(handle, json);
     } catch (err: any) {
       if (err.name !== 'AbortError') {
         console.error('Failed to save project:', err);
@@ -464,22 +495,38 @@ export const Controls: React.FC = () => {
         <div className="w-px h-6 bg-line mx-1"></div>
 
         {/* Save/Load Group */}
-        <div className="flex items-center bg-raised rounded-full border border-line overflow-hidden">
-          <button
-            onClick={handleSave}
-            disabled={!hasImages}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium border-r border-line"
-            title="Save project (images & markers)"
+        <div className="flex flex-col items-center justify-center">
+          <div className="flex items-center bg-raised rounded-full border border-line overflow-hidden">
+            <button
+              onClick={handleSave}
+              disabled={!hasImages}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium border-r border-line"
+              title="Save project (images & markers)"
+            >
+              <Download size={15} /> Save
+            </button>
+            <button
+              onClick={handleSaveAs}
+              disabled={!hasImages}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium border-r border-line"
+              title="Save project as new file"
+            >
+              Save As
+            </button>
+            <button
+              onClick={handleLoad}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium"
+              title="Load project"
+            >
+              <Upload size={15} /> Load
+            </button>
+          </div>
+          <span
+            className="text-[11px] text-muted truncate max-w-[200px] text-center leading-tight mt-0.5"
+            title={projectFileHandle?.name || 'photo-compare-project.json'}
           >
-            <Download size={15} /> Save
-          </button>
-          <button
-            onClick={handleLoad}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium"
-            title="Load project"
-          >
-            <Upload size={15} /> Load
-          </button>
+            {projectFileHandle?.name || 'photo-compare-project.json'}
+          </span>
         </div>
 
         {/* Export Group */}
@@ -487,7 +534,7 @@ export const Controls: React.FC = () => {
           <button
             onClick={handleExportJPG}
             disabled={!hasImages}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium border-r border-line"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium border-r border-line"
             title="Export full-resolution JPG with markers"
           >
             <ImageIcon size={15} /> Export JPG
@@ -495,7 +542,7 @@ export const Controls: React.FC = () => {
           <button
             onClick={handleExportCurrentView}
             disabled={!hasImages}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-content hover:bg-[#3a3a3a] disabled:hover:bg-raised transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium"
             title="Export the current view (pan, zoom, rotation & filters as shown)"
           >
             <Camera size={15} /> Export View
@@ -509,7 +556,7 @@ export const Controls: React.FC = () => {
           onClick={toggleAddingMarker}
           disabled={!hasImages}
           className={clsx(
-            'flex items-center gap-2 pl-4 pr-5 py-2 rounded-full font-semibold text-sm transition-all duration-200 active:scale-95',
+            'flex items-center gap-2 pl-3.5 pr-4 py-1.5 rounded-full font-semibold text-xs transition-all duration-200 active:scale-95',
             !hasImages
               ? 'opacity-40 cursor-not-allowed bg-raised text-muted'
               : isAddingMarker
@@ -517,7 +564,7 @@ export const Controls: React.FC = () => {
                 : 'bg-accent hover:bg-accent-hover text-black hover:scale-105'
           )}
         >
-          <MapPin size={18} className={isAddingMarker ? 'animate-pulse' : ''} />
+          <MapPin size={16} className={isAddingMarker ? 'animate-pulse' : ''} />
           {isAddingMarker ? 'Placing markers' : 'Add marker'}
         </button>
 
@@ -525,7 +572,7 @@ export const Controls: React.FC = () => {
           onClick={toggleDrawingRect}
           disabled={!hasImages}
           className={clsx(
-            'flex items-center gap-2 pl-4 pr-5 py-2 rounded-full font-semibold text-sm transition-all duration-200 active:scale-95',
+            'flex items-center gap-2 pl-3.5 pr-4 py-1.5 rounded-full font-semibold text-xs transition-all duration-200 active:scale-95',
             !hasImages
               ? 'opacity-40 cursor-not-allowed bg-raised text-muted'
               : isDrawingRect
@@ -533,7 +580,7 @@ export const Controls: React.FC = () => {
                 : 'bg-raised text-muted hover:text-content hover:bg-[#3a3a3a] hover:scale-105'
           )}
         >
-          <Square size={16} className={isDrawingRect ? 'animate-pulse' : ''} />
+          <Square size={15} className={isDrawingRect ? 'animate-pulse' : ''} />
           {isDrawingRect ? 'Drawing areas' : 'Draw area'}
         </button>
 
@@ -591,7 +638,7 @@ export const Controls: React.FC = () => {
         <button
           onClick={clearImages}
           disabled={!hasImages}
-          className="px-4 py-1.5 rounded-full bg-raised text-muted hover:bg-danger hover:text-white transition-colors active:scale-95 text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-raised disabled:hover:text-muted"
+          className="px-3.5 py-1.5 rounded-full bg-raised text-muted hover:bg-danger hover:text-white transition-colors active:scale-95 text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-raised disabled:hover:text-muted"
           title="Remove both images"
         >
           Clear images

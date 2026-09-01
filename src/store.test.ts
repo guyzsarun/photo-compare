@@ -298,6 +298,7 @@ describe('useAppStore', () => {
       const mockFile = new File([''], 'test.jpg', { type: 'image/jpeg' });
       useAppStore.getState().setImage1File(mockFile, 'data:image/jpeg;base64,test');
       useAppStore.getState().setImage2File(mockFile, 'data:image/jpeg;base64,test');
+      useAppStore.getState().setProjectFileHandle({ name: 'project.json' });
 
       useAppStore.getState().clearImages();
 
@@ -306,6 +307,7 @@ describe('useAppStore', () => {
       expect(state.image1.file).toBeNull();
       expect(state.image2.dataUrl).toBeNull();
       expect(state.image2.file).toBeNull();
+      expect(state.projectFileHandle).toBeNull();
     });
   });
 
@@ -426,6 +428,20 @@ describe('useAppStore', () => {
     it('should set rectBorderSize2', () => {
       useAppStore.getState().setRectBorderSize(2, 6);
       expect(useAppStore.getState().rectBorderSize2).toBe(6);
+    });
+  });
+
+  describe('setProjectFileHandle', () => {
+    it('should set projectFileHandle', () => {
+      const mockHandle = { name: 'my-project.json' };
+      useAppStore.getState().setProjectFileHandle(mockHandle);
+      expect(useAppStore.getState().projectFileHandle).toBe(mockHandle);
+    });
+
+    it('should allow clearing projectFileHandle to null', () => {
+      useAppStore.getState().setProjectFileHandle({ name: 'my-project.json' });
+      useAppStore.getState().setProjectFileHandle(null);
+      expect(useAppStore.getState().projectFileHandle).toBeNull();
     });
   });
 });

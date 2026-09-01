@@ -192,7 +192,7 @@ export const useAppStore = create<AppState>((set) => ({
     image2: { ...state.image2, zoom: 1, panX: 0, panY: 0, rotation: 0, brightness: 100, contrast: 100 },
   })),
 
-  clearImages: () => set({ image1: { ...initialImageState }, image2: { ...initialImageState } }),
+  clearImages: () => set({ image1: { ...initialImageState }, image2: { ...initialImageState }, projectFileHandle: null }),
 
   clearMarkers: () => set((state) => ({
     image1: { ...state.image1, markers: [] },
