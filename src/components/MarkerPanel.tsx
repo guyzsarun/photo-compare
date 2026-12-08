@@ -1,6 +1,91 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { useAppStore } from '../store';
 import { X, ChevronRight, ChevronLeft } from 'lucide-react';
+
+const MARKER_SIZE_SLIDER_MIN = 0.5;
+const MARKER_SIZE_SLIDER_MAX = 3;
+
+const formatMarkerSize = (size: number) =>
+  Number.isInteger(size) ? size.toFixed(1) : String(size);
+
+interface MarkerSizeControlProps {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  className?: string;
+}
+
+const MarkerSizeControl: React.FC<MarkerSizeControlProps> = ({
+  label,
+  value,
+  onChange,
+  className = '',
+}) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const valueOnFocusRef = useRef(value);
+
+  const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    setDraft(raw);
+    const parsed = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(parsed) && parsed > 0) {
+      onChange(parsed);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      setDraft(null);
+      e.currentTarget.blur();
+    } else if (e.key === 'Escape') {
+      onChange(valueOnFocusRef.current);
+      setDraft(null);
+      e.currentTarget.blur();
+    }
+  };
+
+  const sliderValue = Math.min(
+    MARKER_SIZE_SLIDER_MAX,
+    Math.max(MARKER_SIZE_SLIDER_MIN, value),
+  );
+
+  return (
+    <div className={`flex items-center gap-2 ${className}`}>
+      <span className="text-xs text-muted shrink-0 w-16">{label}</span>
+      <input
+        type="range"
+        min={MARKER_SIZE_SLIDER_MIN}
+        max={MARKER_SIZE_SLIDER_MAX}
+        step="0.1"
+        aria-label={`${label} slider`}
+        value={sliderValue}
+        onChange={(e) => {
+          setDraft(null);
+          onChange(Number(e.target.value));
+        }}
+        className="flex-1 min-w-0 h-1.5 accent-accent cursor-pointer"
+      />
+      <div className="flex items-center gap-0.5 shrink-0">
+        <input
+          type="number"
+          min="0.1"
+          step="0.1"
+          aria-label={label}
+          value={draft ?? formatMarkerSize(value)}
+          onFocus={() => {
+            valueOnFocusRef.current = value;
+            setDraft(formatMarkerSize(value));
+          }}
+          onChange={handleNumberChange}
+          onBlur={() => setDraft(null)}
+          onKeyDown={handleKeyDown}
+          className="w-12 bg-base border border-line rounded px-1 py-0.5 text-xs text-content text-right tabular-nums focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        />
+        <span className="text-xs text-muted select-none">×</span>
+      </div>
+    </div>
+  );
+};
 
 interface MarkerPanelProps {
   collapsed: boolean;
@@ -63,36 +148,18 @@ export const MarkerPanel: React.FC<MarkerPanelProps> = ({ collapsed, onToggle })
         <div className="flex-1 min-w-0 pr-2">
           <h2 className="font-display text-lg font-bold text-content">Annotations</h2>
           <p className="text-sm text-muted">Click to place markers or drag to draw areas</p>
-          <div className="flex items-center gap-2 mt-3">
-            <span className="text-xs text-muted shrink-0 w-16">Ref size</span>
-            <input
-              type="range"
-              min="0.5"
-              max="3"
-              step="0.1"
-              value={markerSize1}
-              onChange={(e) => setMarkerSize(1, Number(e.target.value))}
-              className="flex-1 h-1.5 accent-accent cursor-pointer"
-            />
-            <span className="text-xs text-muted w-8 text-right shrink-0 tabular-nums">
-              {markerSize1.toFixed(1)}×
-            </span>
-          </div>
-          <div className="flex items-center gap-2 mt-1.5">
-            <span className="text-xs text-muted shrink-0 w-16">Comp size</span>
-            <input
-              type="range"
-              min="0.5"
-              max="3"
-              step="0.1"
-              value={markerSize2}
-              onChange={(e) => setMarkerSize(2, Number(e.target.value))}
-              className="flex-1 h-1.5 accent-accent cursor-pointer"
-            />
-            <span className="text-xs text-muted w-8 text-right shrink-0 tabular-nums">
-              {markerSize2.toFixed(1)}×
-            </span>
-          </div>
+          <MarkerSizeControl
+            label="Ref size"
+            value={markerSize1}
+            onChange={(size) => setMarkerSize(1, size)}
+            className="mt-3"
+          />
+          <MarkerSizeControl
+            label="Comp size"
+            value={markerSize2}
+            onChange={(size) => setMarkerSize(2, size)}
+            className="mt-1.5"
+          />
           <div className="flex items-center gap-2 mt-1.5 border-t border-line pt-2.5">
             <span className="text-xs text-muted shrink-0 w-16">Ref border</span>
             <input

@@ -91,7 +91,10 @@ export const useAppStore = create<AppState>((set) => ({
   toggleSyncPanZoom: () => set((state) => ({ syncPanZoom: !state.syncPanZoom })),
   toggleFocusImage: (imageIndex) => set((state) => ({ focusedImage: state.focusedImage === imageIndex ? null : imageIndex })),
   setMarkerPanelCollapsed: (collapsed) => set({ markerPanelCollapsed: collapsed }),
-  setMarkerSize: (imageIndex, size) => set(imageIndex === 1 ? { markerSize1: size } : { markerSize2: size }),
+  setMarkerSize: (imageIndex, size) => {
+    if (!Number.isFinite(size) || size <= 0) return;
+    set(imageIndex === 1 ? { markerSize1: size } : { markerSize2: size });
+  },
   setRectBorderSize: (imageIndex, size) => set(imageIndex === 1 ? { rectBorderSize1: size } : { rectBorderSize2: size }),
 
   addMarker: (imageIndex, marker) => set((state) => {

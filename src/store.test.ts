@@ -10,6 +10,8 @@ describe('useAppStore', () => {
     state.clearImages();
     state.clearMarkers();
     state.clearRectangles();
+    state.setMarkerSize(1, 1);
+    state.setMarkerSize(2, 1);
   });
 
   describe('initial state', () => {
@@ -416,6 +418,24 @@ describe('useAppStore', () => {
       const state = useAppStore.getState();
       expect(state.image1.rectangles).toHaveLength(0);
       expect(state.image2.rectangles).toHaveLength(0);
+    });
+  });
+
+  describe('setMarkerSize', () => {
+    it('should set markerSize1 and markerSize2', () => {
+      useAppStore.getState().setMarkerSize(1, 2.5);
+      useAppStore.getState().setMarkerSize(2, 5);
+      expect(useAppStore.getState().markerSize1).toBe(2.5);
+      expect(useAppStore.getState().markerSize2).toBe(5);
+    });
+
+    it('should ignore zero, negative, and non-finite values', () => {
+      useAppStore.getState().setMarkerSize(1, 2);
+      useAppStore.getState().setMarkerSize(1, 0);
+      useAppStore.getState().setMarkerSize(1, -1.5);
+      useAppStore.getState().setMarkerSize(1, Number.NaN);
+      useAppStore.getState().setMarkerSize(1, Number.POSITIVE_INFINITY);
+      expect(useAppStore.getState().markerSize1).toBe(2);
     });
   });
 
