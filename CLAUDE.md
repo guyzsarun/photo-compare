@@ -65,7 +65,7 @@ Major deps: React 19, Fabric.js 5, Zustand 5, Tailwind CSS 3, react-dropzone, lu
 
 ## Deployment
 
-The workflow in `.github/workflows/deploy.yml` runs on pushes to `main` or `master` and on manual `workflow_dispatch` triggers. It checks out full git history with `fetch-depth: 0` so git can read repository tags. The workflow installs dependencies with `npm ci`. A `Resolve version` step reads the tag with `git describe --tags --always` and passes the result to `npm run build` as `VITE_APP_VERSION`. The deploy job then publishes `dist/` to GitHub Pages. CI does not run `npm test`. The `github-pages` environment accepts deployments from `main` only, so the workflow omits a `tags` trigger.
+The workflow in `.github/workflows/deploy.yml` runs on every push to `main` or `master` and on manual `workflow_dispatch` triggers. It checks out full git history with `fetch-depth: 0` so git can read repository tags. The workflow installs dependencies with `npm ci`. The `Resolve version` step reads the latest reachable tag with `git tag --merged HEAD --sort=-v:refname | awk 'NR==1'`. The build step passes that value to `npm run build` as `VITE_APP_VERSION`. Before the first tag exists, `VITE_APP_VERSION` stays empty and the badge displays `dev`. The deploy job then publishes `dist/` to GitHub Pages. CI does not run `npm test`. The `github-pages` environment accepts deployments from `main` only, so the workflow omits a `tags` trigger.
 
 ## Environment
 
@@ -76,14 +76,14 @@ The application requires Node.js 20 or newer and has no backend or API keys. Bot
 
 ## Release and versioning
 
-Releases use Semantic Versioning tags in `vMAJOR.MINOR.PATCH` format that match the `version` field in `package.json`. In CI, `git describe --tags --always` supplies `VITE_APP_VERSION` at build time. In local development, `VITE_APP_VERSION` is unset and the bottom-right badge displays `dev`.
+Releases use Semantic Versioning tags in `vMAJOR.MINOR.PATCH` format that match the `version` field in `package.json`. Every push to `main` deploys with the latest reachable git tag as `VITE_APP_VERSION`. When no tag exists yet, `VITE_APP_VERSION` is empty and the bottom-right badge displays `dev`. In local development, `VITE_APP_VERSION` is unset and the badge also displays `dev`.
 
 Follow these steps to publish a release from `main`.
 
 1. Check out `main`, pull the latest commits, and confirm `git status` is clean.
-2. Run `npm test` and `npm run build` to verify both succeed.
-3. Run `npm version patch` to bump `package.json` and `package-lock.json`, commit the change, and create the `vX.Y.Z` tag. Use `npm version minor` or `npm version major` for minor or major releases.
+2. Run `npm test` and `npm run build` to confirm both pass.
+3. Run `npm version patch` to update `package.json` and `package-lock.json`, commit the change, and create the `vX.Y.Z` tag. Use `npm version minor` or `npm version major` for minor or major releases.
 4. Push the commit and tag with `git push origin main --follow-tags`.
-5. Confirm the `Deploy static content to Pages` workflow finishes, then check the bottom-right badge on the live site.
+5. Confirm the `Deploy static content to Pages` workflow succeeds, then check the bottom-right badge on the live site.
 
 If you tag an existing `main` commit directly, run `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`. Because the `github-pages` environment accepts deployments from `main` only, trigger a deployment afterward with `gh workflow run deploy.yml`.

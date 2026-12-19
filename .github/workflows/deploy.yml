@@ -38,11 +38,7 @@ jobs:
       - name: Resolve version
         id: version
         run: |
-          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
-            VERSION="$GITHUB_REF_NAME"
-          else
-            VERSION="$(git describe --tags --always)"
-          fi
+          VERSION="$(git tag --merged HEAD --sort=-v:refname | awk 'NR==1')"
           echo "app_version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Build project
