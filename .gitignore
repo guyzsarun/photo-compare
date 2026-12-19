@@ -10,3 +10,5 @@ skills-lock.json
 
 dist
 AGENTS.md
+.env.local
+.env.*.local

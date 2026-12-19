@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAppStore } from '../store';
+import { trackEvent } from '../analytics';
 import { MapPin, Square, Link2, Maximize, Trash2, Download, Upload, Image as ImageIcon, Camera } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -75,6 +76,7 @@ export const Controls: React.FC = () => {
       }
 
       await writeProjectFile(handle, json);
+      trackEvent('project_save', { mode: 'save' });
     } catch (err: any) {
       if (err.name !== 'AbortError') {
         console.error('Failed to save project:', err);
@@ -98,6 +100,7 @@ export const Controls: React.FC = () => {
       setProjectFileHandle(handle);
 
       await writeProjectFile(handle, json);
+      trackEvent('project_save', { mode: 'save_as' });
     } catch (err: any) {
       if (err.name !== 'AbortError') {
         console.error('Failed to save project:', err);
@@ -153,6 +156,7 @@ export const Controls: React.FC = () => {
           }
         }));
       }
+      trackEvent('project_load');
     } catch (err: any) {
       if (err.name !== 'AbortError') {
         console.error("Failed to load project file", err);
@@ -384,6 +388,7 @@ export const Controls: React.FC = () => {
       link.download = filename;
       link.href = dataUrl;
       link.click();
+      trackEvent('image_export', { format: 'full_jpg' });
     } catch (err) {
       console.error('Failed to export JPEG:', err);
       alert('Failed to export JPEG image.');
@@ -473,6 +478,7 @@ export const Controls: React.FC = () => {
       link.download = filename;
       link.href = dataUrl;
       link.click();
+      trackEvent('image_export', { format: 'current_view' });
     } catch (err) {
       console.error('Failed to export current view:', err);
       alert('Failed to export current view.');

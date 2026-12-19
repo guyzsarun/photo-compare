@@ -84,4 +84,44 @@ describe('Controls', () => {
       })
     );
   });
+
+  it('should track project_save and project_load events via dataLayer', async () => {
+    window.dataLayer = [];
+
+    const mockFile = new File([''], 'test.jpg', { type: 'image/jpeg' });
+    useAppStore.getState().setImage1File(mockFile, 'data:image/jpeg;base64,test');
+
+    const saveHandle = {
+      name: 'saved.json',
+      createWritable: vi.fn().mockResolvedValue({
+        write: vi.fn().mockResolvedValue(undefined),
+        close: vi.fn().mockResolvedValue(undefined),
+      }),
+    };
+    // @ts-ignore
+    window.showSaveFilePicker = vi.fn().mockResolvedValue(saveHandle);
+
+    const loadHandle = {
+      name: 'loaded.json',
+      getFile: vi.fn().mockResolvedValue({
+        text: vi.fn().mockResolvedValue(JSON.stringify({ image1: { dataUrl: 'data:image/jpeg;base64,loaded' } })),
+      }),
+    };
+    // @ts-ignore
+    window.showOpenFilePicker = vi.fn().mockResolvedValue([loadHandle]);
+
+    render(<Controls />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    });
+    expect(window.dataLayer).toContainEqual({ event: 'project_save', mode: 'save' });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /load/i }));
+    });
+    expect(window.dataLayer).toContainEqual({ event: 'project_load' });
+
+    delete window.dataLayer;
+  });
 });

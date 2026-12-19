@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { ImageState, Marker, Rectangle } from './types';
+import { trackEvent } from './analytics';
 
 interface AppState {
   image1: ImageState;
@@ -76,8 +77,14 @@ export const useAppStore = create<AppState>((set) => ({
   rectBorderSize2: 2,
   projectFileHandle: null,
 
-  setImage1File: (file, dataUrl) => set((state) => ({ image1: { ...state.image1, file, dataUrl, markers: [], rectangles: [] } })),
-  setImage2File: (file, dataUrl) => set((state) => ({ image2: { ...state.image2, file, dataUrl, markers: [], rectangles: [] } })),
+  setImage1File: (file, dataUrl) => {
+    set((state) => ({ image1: { ...state.image1, file, dataUrl, markers: [], rectangles: [] } }));
+    trackEvent('image_upload', { slot: 'reference' });
+  },
+  setImage2File: (file, dataUrl) => {
+    set((state) => ({ image2: { ...state.image2, file, dataUrl, markers: [], rectangles: [] } }));
+    trackEvent('image_upload', { slot: 'comparison' });
+  },
   setProjectFileHandle: (handle) => set({ projectFileHandle: handle }),
 
   toggleAddingMarker: () => set((state) => ({
@@ -97,13 +104,16 @@ export const useAppStore = create<AppState>((set) => ({
   },
   setRectBorderSize: (imageIndex, size) => set(imageIndex === 1 ? { rectBorderSize1: size } : { rectBorderSize2: size }),
 
-  addMarker: (imageIndex, marker) => set((state) => {
-    if (imageIndex === 1) {
-      return { image1: { ...state.image1, markers: [...state.image1.markers, marker] } };
-    } else {
-      return { image2: { ...state.image2, markers: [...state.image2.markers, marker] } };
-    }
-  }),
+  addMarker: (imageIndex, marker) => {
+    set((state) => {
+      if (imageIndex === 1) {
+        return { image1: { ...state.image1, markers: [...state.image1.markers, marker] } };
+      } else {
+        return { image2: { ...state.image2, markers: [...state.image2.markers, marker] } };
+      }
+    });
+    trackEvent('marker_added', { slot: imageIndex === 1 ? 'reference' : 'comparison' });
+  },
 
   removeMarker: (id) => set((state) => ({
     image1: { ...state.image1, markers: state.image1.markers.filter(m => m.id !== id) },
@@ -128,13 +138,16 @@ export const useAppStore = create<AppState>((set) => ({
     }
   }),
 
-  addRectangle: (imageIndex, rectangle) => set((state) => {
-    if (imageIndex === 1) {
-      return { image1: { ...state.image1, rectangles: [...state.image1.rectangles, rectangle] } };
-    } else {
-      return { image2: { ...state.image2, rectangles: [...state.image2.rectangles, rectangle] } };
-    }
-  }),
+  addRectangle: (imageIndex, rectangle) => {
+    set((state) => {
+      if (imageIndex === 1) {
+        return { image1: { ...state.image1, rectangles: [...state.image1.rectangles, rectangle] } };
+      } else {
+        return { image2: { ...state.image2, rectangles: [...state.image2.rectangles, rectangle] } };
+      }
+    });
+    trackEvent('area_added', { slot: imageIndex === 1 ? 'reference' : 'comparison' });
+  },
 
   removeRectangle: (id) => set((state) => ({
     image1: { ...state.image1, rectangles: state.image1.rectangles.filter(r => r.id !== id) },
