@@ -47,6 +47,7 @@ Key files:
 - `src/components/Controls.tsx` — sliders/toggles for rotation, brightness, contrast, sync, save/load project
 - `src/components/MarkerPanel.tsx` — side panel listing markers, editing labels/colors, click-to-center
 - `src/components/ImageUploader.tsx` — drag-and-drop / file-picker upload (react-dropzone)
+- `src/components/VersionBadge.tsx` renders the fixed bottom-right version badge from `VITE_APP_VERSION`.
 
 State model (`src/store.ts`):
 - `image1` / `image2` are independent `ImageState` objects (file, dataUrl, markers, zoom, pan, rotation, brightness, contrast, fitScale). There is no shared "image" abstraction — every image-affecting action takes an explicit `imageIndex: 1 | 2` and branches internally.
@@ -64,8 +65,25 @@ Major deps: React 19, Fabric.js 5, Zustand 5, Tailwind CSS 3, react-dropzone, lu
 
 ## Deployment
 
-CI (`.github/workflows/deploy.yml`) runs on push to `main`/`master`: `npm ci` → `npm run build` → deploy `dist/` to GitHub Pages. Tests are **not** run in CI.
+The workflow in `.github/workflows/deploy.yml` runs on every push to `main` or `master` and on manual `workflow_dispatch` triggers. It checks out full git history with `fetch-depth: 0` so git can read repository tags. The workflow installs dependencies with `npm ci`. The `Resolve version` step reads the latest reachable tag with `git tag --merged HEAD --sort=-v:refname | awk 'NR==1'`. The build step passes that value to `npm run build` as `VITE_APP_VERSION`. Before the first tag exists, `VITE_APP_VERSION` stays empty and the badge displays `dev`. The deploy job then publishes `dist/` to GitHub Pages. CI does not run `npm test`. The `github-pages` environment accepts deployments from `main` only, so the workflow omits a `tags` trigger.
 
 ## Environment
 
-No environment variables, no backend, no API keys. Node.js 20+ required.
+The application requires Node.js 20 or newer and has no backend or API keys. Both Vite build variables are optional and documented in `.env.example`.
+
+- `VITE_GTM_ID` sets the Google Tag Manager container ID for production builds.
+- `VITE_APP_VERSION` sets the string displayed in the bottom-right version badge. When unset or blank, the badge displays `dev`.
+
+## Release and versioning
+
+Releases use Semantic Versioning tags in `vMAJOR.MINOR.PATCH` format that match the `version` field in `package.json`. Every push to `main` deploys with the latest reachable git tag as `VITE_APP_VERSION`. When no tag exists yet, `VITE_APP_VERSION` is empty and the bottom-right badge displays `dev`. In local development, `VITE_APP_VERSION` is unset and the badge also displays `dev`.
+
+Follow these steps to publish a release from `main`.
+
+1. Check out `main`, pull the latest commits, and confirm `git status` is clean.
+2. Run `npm test` and `npm run build` to confirm both pass.
+3. Run `npm version patch` to update `package.json` and `package-lock.json`, commit the change, and create the `vX.Y.Z` tag. Use `npm version minor` or `npm version major` for minor or major releases.
+4. Push the commit and tag with `git push origin main --follow-tags`.
+5. Confirm the `Deploy static content to Pages` workflow succeeds, then check the bottom-right badge on the live site.
+
+If you tag an existing `main` commit directly, run `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`. Because the `github-pages` environment accepts deployments from `main` only, trigger a deployment afterward with `gh workflow run deploy.yml`.

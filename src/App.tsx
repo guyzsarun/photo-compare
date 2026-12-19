@@ -4,6 +4,7 @@ import { Controls } from './components/Controls';
 import { ImageUploader } from './components/ImageUploader';
 import { ImageCanvas } from './components/ImageCanvas';
 import { MarkerPanel } from './components/MarkerPanel';
+import { VersionBadge } from './components/VersionBadge';
 import { useAppStore } from './store';
 
 function App() {
@@ -236,6 +237,7 @@ function App() {
 
         <MarkerPanel collapsed={markerPanelCollapsed} onToggle={() => setMarkerPanelCollapsed(!markerPanelCollapsed)} />
       </div>
+      <VersionBadge />
     </div>
   );
 }

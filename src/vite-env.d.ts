@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_GTM_ID?: string;
+  readonly VITE_APP_VERSION?: string;
 }
 
 interface ImportMeta {
